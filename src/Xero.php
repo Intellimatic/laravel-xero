@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare (strict_types = 1);
 
 namespace Dcblogdev\Xero;
 
@@ -21,7 +21,6 @@ use Illuminate\Routing\Redirector;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
-use Throwable;
 
 /**
  * @method static array get (string $endpoint, array $params = [])
@@ -58,19 +57,18 @@ class Xero
     public function __call(string $function, array $args)
     {
         $options = ['get', 'post', 'patch', 'put', 'delete'];
-        $path = $args[0] ?? '';
-        $data = $args[1] ?? [];
-        $raw = $args[2] ?? false;
-        $accept = $args[3] ?? 'application/json';
+        $path    = $args[0] ?? '';
+        $data    = $args[1] ?? [];
+        $raw     = $args[2] ?? false;
+        $accept  = $args[3] ?? 'application/json';
         $headers = $args[4] ?? []; // Add a new line for custom headers
 
         if (in_array($function, $options)) {
             return $this->guzzle($function, $path, $data, $raw, $accept, $headers);
         }
         // request verb is not in the $options array
-        throw new RuntimeException($function.' is not a valid HTTP Verb');
+        throw new RuntimeException($function . ' is not a valid HTTP Verb');
     }
-
 
     public function setTenantId(string $tenant_id): void
     {
@@ -125,7 +123,7 @@ class Xero
             $token = $this->getTokenData();
 
             Http::withHeaders([
-                'authorization' => 'Basic '.base64_encode(config('xero.clientId').':'.config('xero.clientSecret')),
+                'authorization' => 'Basic ' . base64_encode(config('xero.clientId') . ':' . config('xero.clientSecret')),
             ])
                 ->asForm()
                 ->post(self::$revokeUrl, [
@@ -134,7 +132,7 @@ class Xero
 
             $token->delete();
         } catch (Exception $e) {
-            throw new RuntimeException('error getting tenant: '.$e->getMessage());
+            throw new RuntimeException('error getting tenant: ' . $e->getMessage());
         }
     }
 
@@ -144,15 +142,15 @@ class Xero
      *
      * @throws Exception
      */
-    public function connect(): RedirectResponse|Application|Redirector
+    public function connect(): RedirectResponse | Application | Redirector
     {
         // when no code param redirect to Microsoft
         if (request()->has('code')) {
             // With the authorization code, we can retrieve access tokens and other data.
             try {
                 $params = [
-                    'grant_type' => 'authorization_code',
-                    'code' => request('code'),
+                    'grant_type'   => 'authorization_code',
+                    'code'         => request('code'),
                     'redirect_uri' => config('xero.redirectUri'),
                 ];
 
@@ -160,7 +158,7 @@ class Xero
 
                 try {
                     $response = Http::withHeaders([
-                        'Authorization' => 'Bearer '.$result['access_token'],
+                        'Authorization' => 'Bearer ' . $result['access_token'],
                     ])
                         ->acceptJson()
                         ->get(self::$connectionUrl)
@@ -169,10 +167,10 @@ class Xero
 
                     foreach ($response as $tenant) {
                         $tenantData = [
-                            'auth_event_id' => $tenant['authEventId'],
-                            'tenant_id' => $tenant['tenantId'],
-                            'tenant_type' => $tenant['tenantType'],
-                            'tenant_name' => $tenant['tenantName'],
+                            'auth_event_id'    => $tenant['authEventId'],
+                            'tenant_id'        => $tenant['tenantId'],
+                            'tenant_type'      => $tenant['tenantType'],
+                            'tenant_name'      => $tenant['tenantName'],
                             'created_date_utc' => $tenant['createdDateUtc'],
                             'updated_date_utc' => $tenant['updatedDateUtc'],
                         ];
@@ -180,7 +178,7 @@ class Xero
                         app(StoreTokenAction::class)($result, $tenantData, $tenant['tenantId']);
                     }
                 } catch (Exception $e) {
-                    throw new Exception('Error getting tenant: '.$e->getMessage());
+                    throw new Exception('Error getting tenant: ' . $e->getMessage());
                 }
 
                 return redirect(config('xero.landingUri'));
@@ -189,11 +187,11 @@ class Xero
             }
         }
 
-        $url = self::$authorizeUrl.'?'.http_build_query([
+        $url = self::$authorizeUrl . '?' . http_build_query([
             'response_type' => 'code',
-            'client_id' => config('xero.clientId'),
-            'redirect_uri' => config('xero.redirectUri'),
-            'scope' => config('xero.scopes'),
+            'client_id'     => config('xero.clientId'),
+            'redirect_uri'  => config('xero.redirectUri'),
+            'scope'         => config('xero.scopes'),
         ]);
 
         return redirect()->away($url);
@@ -221,7 +219,7 @@ class Xero
                 $refresh_token = $token->refresh_token;
             }
 
-            $token->access_token = $access_token;
+            $token->access_token  = $access_token;
             $token->refresh_token = $refresh_token;
         }
 
@@ -253,9 +251,9 @@ class Xero
     public function renewExpiringToken(XeroToken $token): string
     {
         $params = [
-            'grant_type' => 'refresh_token',
+            'grant_type'    => 'refresh_token',
             'refresh_token' => $token->refresh_token,
-            'redirect_uri' => config('xero.redirectUri'),
+            'redirect_uri'  => config('xero.redirectUri'),
         ];
 
         $result = $this->sendPost(self::$tokenUrl, $params);
@@ -286,7 +284,6 @@ class Xero
         return $token->tenant_name;
     }
 
-
     /**
      * @throws Exception
      */
@@ -294,7 +291,7 @@ class Xero
     {
         try {
             $response = Http::withHeaders([
-                'authorization' => 'Basic '.base64_encode(config('xero.clientId').':'.config('xero.clientSecret')),
+                'authorization' => 'Basic ' . base64_encode(config('xero.clientId') . ':' . config('xero.clientSecret')),
             ])
                 ->asForm()
                 ->acceptJson()
@@ -307,7 +304,7 @@ class Xero
         }
     }
 
-    protected function redirectIfNoToken(XeroToken $token, bool $redirectWhenNotConnected = true): RedirectResponse|bool
+    protected function redirectIfNoToken(XeroToken $token, bool $redirectWhenNotConnected = true): RedirectResponse | bool
     {
         // Check if tokens exist otherwise run the oauth request
         if (! $this->isConnected() && $redirectWhenNotConnected === true) {
@@ -329,14 +326,22 @@ class Xero
         }
 
         try {
+
+            $headers = [
+                'Xero-tenant-id' => $this->getTenantId(),
+            ];
+
+            if (array_key_exists("ModifiedAfter", $data)) {
+                $headers["If-Modified-Since"] = $data["ModifiedAfter"];
+            }
             $response = Http::withToken($this->getAccessToken())
-                ->withHeaders(array_merge(['Xero-tenant-id' => $this->getTenantId()], $headers))
+                ->withHeaders($headers)
                 ->accept($accept)
-                ->$type(self::$baseUrl.$request, $data)
+                ->$type(self::$baseUrl . $request, $data)
                 ->throw();
 
             return [
-                'body' => $raw ? $response->body() : $response->json(),
+                'body'    => $raw ? $response->body() : $response->json(),
                 'headers' => $response->getHeaders(),
             ];
         } catch (RequestException $e) {
